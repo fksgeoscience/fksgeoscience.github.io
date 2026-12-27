@@ -4,7 +4,7 @@
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation}
 body{margin:0;background:#fff;color:#191919;font:16px/1.4 "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none}
 header{padding:10px 14px 0;position:relative;z-index:3}
 h1{font-size:19px;margin:0 0 8px}
@@ -21,18 +21,20 @@ button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visib
 #bar{display:flex;align-items:center;gap:8px;padding:2px 14px 4px;min-height:64px;flex:none}
 #info{flex:1;border:0;background:none;padding:0;text-align:left;font-size:13px;color:#555;line-height:1.35;cursor:pointer}
 #info b{display:block;font-size:15px;color:#d81e2c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#pf{height:40px;border:1px solid #aaa;border-radius:8px;background:#fff;padding:0 6px;font-size:16px;max-width:112px}
+#pf{height:40px;border:1px solid #aaa;border-radius:8px;background:#fff;padding:0 6px;font-size:16px;max-width:84px}
+#set,#cancel{flex:none;height:44px;border-radius:8px;border:1px solid #191919;background:#fff;font-size:14px;padding:0 10px;cursor:pointer;touch-action:manipulation}#set{background:#d81e2c;border-color:#d81e2c;color:#fff}#cancel{width:44px;font-size:20px;border-color:#bbb}#set[hidden],#cancel[hidden]{display:none}#info.pk b{color:#191919}
 #plot{flex:1;position:relative;min-height:220px}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
 #zoom{display:flex;gap:8px;padding:6px 14px calc(8px + env(safe-area-inset-bottom,0px));flex:none;align-items:center}
 #zoom button{flex:none;white-space:nowrap;height:44px;min-width:52px;border:1px solid #bbb;border-radius:8px;background:#fff;font-size:20px;cursor:pointer;touch-action:manipulation}
 #zoom #all{font-size:15px;padding:0 14px}#zoom small{margin-left:auto;font-size:11px;color:#777;text-align:right}
+@media(max-width:500px){#bar.on #pf{display:none}}
 @media(min-width:430px){#tabs button{font-size:15px;padding:0 13px}}
 @media(min-width:800px){header{display:flex;align-items:center;gap:20px}h1{margin:0;font-size:22px;flex:none}#q{max-width:420px}#hits{left:auto;right:auto;margin-left:180px;width:420px}}
 </style></head><body>
 <header><h1>高校標高偏差値</h1><input id="q" type="search" placeholder="学校名で検索" aria-label="学校名で検索" autocomplete="off" enterkeyhint="search"><div id="hits"></div></header>
 <div id="tabs"></div>
-<div id="bar"><button id="info" title="この学校を表示" aria-live="polite"></button><select id="pf" aria-label="都道府県" hidden></select></div>
+<div id="bar"><button id="info" title="この学校を表示" aria-live="polite"></button><button id="set" hidden>強調する</button><button id="cancel" aria-label="選択をやめる" hidden>×</button><select id="pf" aria-label="都道府県" hidden></select></div>
 <div id="plot"><canvas id="c" tabindex="0" role="img" aria-label="高校の標高グラフ"></canvas></div>
 <div id="zoom"><button id="out" aria-label="縮小">−</button><button id="in" aria-label="拡大">＋</button><button id="all">全体</button><small>位置・標高：国土数値情報、国土地理院</small></div>
 <script>
@@ -5177,7 +5179,7 @@ for(const d of S){d.v=dev(d.h);d.k=norm(PREF[d.p]+' '+d.n);d.ks=norm(d.s);d.f=FA
 const byH=[...S].sort((a,b)=>b.h-a.h);byH.forEach((d,i)=>d.r=i&&byH[i-1].h===d.h?byH[i-1].r:i+1);
 const pc={};for(const d of byH){const a=pc[d.p]??=[];a.push(d);d.pr=a.length>1&&a[a.length-2].h===d.h?a[a.length-2].pr:a.length}
 const TABS=[['rank','偏差値順'],['pref','県別'],['lat','緯度順'],['lon','経度順'],['hist','ヒストグラム']];
-let mode='rank',pf=-1,sel=S.find(d=>d.n==='長野県松本深志高等学校'),V=[],pri=[],bands=[],pos=new Map(),span=1,s=1,o=0,ym=0,W=0,H=0,dpr=1,raf=0,anim=null,vel=0,binSel=null;
+let mode='rank',pf=-1,sel=S.find(d=>d.n==='長野県松本深志高等学校'),V=[],pri=[],bands=[],pos=new Map(),span=1,s=1,o=0,ym=0,W=0,H=0,dpr=1,raf=0,anim=null,vel=0,binSel=null,peek=null;
 const L=44,B=158,T=72;let Rp=34;
 const pw=()=>W-L-Rp,smin=()=>pw()/span,smax=()=>mode==='hist'?60:Math.max(48,smin()),lo0=()=>mode==='hist'?-10:0;
 const X=u=>L+(u-o)*s,U=x=>o+(x-L)/s;
@@ -5190,7 +5192,7 @@ function build(){
  else V=mode==='lat'?[...S].sort((a,b)=>b.la-a.la):mode==='lon'?[...S].sort((a,b)=>a.lo-b.lo):byH;
  pos=new Map(V.map((d,i)=>[d,i]));span=mode==='hist'?1210:V.length;Rp=mode==='hist'?14:34;
  pri=V.map((d,i)=>[d,d.f*1e5+rev(i)]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
- binSel=null;anim=null;vel=0;s=0;o=lo0();ym=0;$('pf').hidden=mode!=='pref';$('pf').value=pf;
+ binSel=null;peek=null;info();anim=null;vel=0;s=0;o=lo0();ym=0;$('pf').hidden=mode!=='pref';$('pf').value=pf;
  for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.m===mode);
  size();
 }
@@ -5225,8 +5227,10 @@ function frame(){
  else if(mode==='pref'){if(pf<0)for(const q of bands){const x0=Math.max(L,X(q.a)),x1=Math.min(W-Rp,X(q.b+1));if(x1<=x0)continue;g.fillStyle='#bbb';g.fillRect(x0+.5,base+3,x1-x0-1,2);const t=PREF[q.p];if(x1-x0>g.measureText(t).width+4){g.fillStyle='#555';g.fillText(t,(x0+x1)/2,ty)}}}
  else{const q=Math.max(1,Math.ceil(70/s));const k=step(q);for(let i=Math.ceil(a/k)*k;i<b;i+=k){const j=mode==='rank'?i-1:i;if(j<0||j>=V.length)continue;const d=V[j],tx=X(j+.5);if(tx<L+20||tx>W-Rp-20)continue;g.fillText(mode==='rank'?i.toLocaleString()+'位':mode==='lat'?d.la.toFixed(s>1?2:1)+'°':d.lo.toFixed(s>1?2:1)+'°',X(j+.5),ty)}}
  // 校名（入るだけ表示）
- const F=13,gapn=16,occ=new Uint8Array(Math.ceil(W)+40),put=(d,red)=>{const u=upos(d);if(u===null)return;const x=X(u);if(x<L+5||x>W-Rp-5)return;const xi=Math.round(x);if(occ[xi])return;occ.fill(1,Math.max(0,xi-gapn+1),xi+gapn);g.fillStyle=red?RED:'#333';g.font=(red?'bold ':'')+F+'px '+FONT;g.fillRect(x-.5,base+(red?0:21),1,red?24:4);const max=Math.floor((B-32)/(F+1));let t=d.s;if(t.length>max)t=t.slice(0,max-1)+'…';vtext(t,x,base+34,F)};
- g.textAlign='center';if(sel)put(sel,true);for(const d of pri)if(d!==sel)put(d);
+ const F=13,gapn=16,occ=new Uint8Array(Math.ceil(W)+40),put=(d,red,dk)=>{const u=upos(d);if(u===null)return;const x=X(u);if(x<L+5||x>W-Rp-5)return;const xi=Math.round(x);if(occ[xi])return;occ.fill(1,Math.max(0,xi-gapn+1),xi+gapn);g.fillStyle=red?RED:'#333';g.font=(red||dk?'bold ':'')+F+'px '+FONT;g.fillRect(x-.5,base+(red?0:21),1,red?24:4);const max=Math.floor((B-32)/(F+1));let t=d.s;if(t.length>max)t=t.slice(0,max-1)+'…';vtext(t,x,base+34,F)};
+ g.textAlign='center';if(sel)put(sel,true);if(peek)put(peek,false,true);for(const d of pri)if(d!==sel&&d!==peek)put(d);
+ // 仮の選択
+ if(peek){const u=upos(peek);if(u!==null){const x=X(u);g.fillStyle='#191919';if(hist)g.fillRect(x-1,T,2,base-T);else{const w=Math.max(3,s-(s>6?Math.min(6,s*.2):0));g.fillRect(x-w/2,Math.min(Y(peek.h),base-2),w,Math.max(2,base-Y(peek.h)))}}}
  // 強調
  if(sel){const u=upos(sel);if(u!==null){const x=X(u);if(x>=L-1&&x<=W-Rp+1){g.fillStyle=RED;if(hist)g.fillRect(x-1,T-36,2,base-T+36);else{const w=Math.max(3,s-(s>6?Math.min(6,s*.2):0));g.fillRect(x-w/2,Math.min(Y(sel.h),base-2),w,Math.max(2,base-Y(sel.h)));g.fillRect(x-.75,T-36,1.5,base-T+36)}
   g.restore();g.save();g.font='bold 15px '+FONT;const t=`${sel.s}  ${sel.h.toFixed(1)}m  ${sel.v.toFixed(1)}`,w=g.measureText(t).width+16,bx=Math.min(W-w-4,Math.max(4,x-w/2));g.fillStyle=RED;g.beginPath();g.roundRect?g.roundRect(bx,6,w,28,6):g.rect(bx,6,w,28);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(t,bx+8,20.5)}}}
@@ -5238,15 +5242,19 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function go(s1,c1,d=450){s1=Math.min(smax(),Math.max(smin(),s1));const half=pw()/2/s1;c1=Math.min(lo0()+span-half,Math.max(lo0()+half,c1));vel=0;anim={t:performance.now(),d:still?1:d,s0:s,s1,c0:o+pw()/2/s,c1};req()}
 function smooth(k,x=L+pw()/2){const s1=Math.min(smax(),Math.max(smin(),(anim?anim.s1:s)*k)),u=U(x);go(s1,u-(x-L-pw()/2)/s1,260)}
 function info(){
+ const on=!!peek;$('set').hidden=$('cancel').hidden=!on;$('bar').classList.toggle('on',on);$('info').classList.toggle('pk',on);
+ const d=peek||sel;if(on)binSel=null;
  if(binSel){const [k,bw]=binSel.split('/').map(Number),a=byH.filter(d=>d.h>=k&&d.h<k+bw);$('info').innerHTML=`<b style="color:#191919">${k}〜${k+bw}m：${a.length.toLocaleString()}校</b>${a.slice(0,4).map(d=>esc(d.s)).join('、')}${a.length>4?' ほか':''}`;return}
- $('info').innerHTML=sel?`<b>${esc(sel.n)}</b>${PREF[sel.p]}　${sel.h.toFixed(1)}m${APPROX.includes(sel.n)?'（概算）':''}　偏差値${sel.v.toFixed(1)}<br>全国${sel.r.toLocaleString()}位／${{東京:'都',北海道:'道',大阪:'府',京都:'府'}[PREF[sel.p]]||'県'}内${sel.pr}位`:''}
+ $('info').innerHTML=d?`<b>${esc(d.n)}</b>${PREF[d.p]}　${d.h.toFixed(1)}m${APPROX.includes(d.n)?'（概算）':''}　偏差値${d.v.toFixed(1)}<br>全国${d.r.toLocaleString()}位／${{東京:'都',北海道:'道',大阪:'府',京都:'府'}[PREF[d.p]]||'県'}内${d.pr}位`.replace('県内',/[都道府]$/.test(PREF[d.p])?'県内':'県内'):''}
 function focus(){if(!sel)return;if(upos(sel)===null){pf=sel.p;build()}go(mode==='hist'?Math.max(s,3):Math.max(s,24),upos(sel))}
-function choose(d,zoom){sel=d;binSel=null;info();if(zoom)focus();else req()}
+function look(d){peek=d===sel?null:d;binSel=null;info();req()}
+function choose(d,zoom){sel=d;peek=null;binSel=null;info();if(zoom)focus();else req()}
 $('tabs').innerHTML=TABS.map(([m,t])=>`<button data-m="${m}">${t}</button>`).join('');
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;if(mode==='pref'&&pf<0&&sel)pf=sel.p;build();info();b.scrollIntoView({inline:'center',block:'nearest'})});
 $('pf').innerHTML='<option value="-1">全国</option>'+PREF.map((p,i)=>`<option value="${i}">${p}</option>`).join('');
 $('pf').addEventListener('change',e=>{pf=+e.target.value;build()});
-$('info').addEventListener('click',focus);
+$('info').addEventListener('click',()=>{if(!peek)focus()});
+$('set').addEventListener('click',()=>{if(peek)choose(peek)});$('cancel').addEventListener('click',()=>{peek=null;info();req()});
 $('in').addEventListener('click',()=>smooth(2.2,sel&&upos(sel)!==null&&X(upos(sel))>L&&X(upos(sel))<W-Rp?X(upos(sel)):undefined));$('out').addEventListener('click',()=>smooth(1/2.2));$('all').addEventListener('click',()=>go(smin(),lo0()+span/2));
 // 検索
 let hits=[];
@@ -5257,7 +5265,7 @@ function pick(d){$('q').value='';hits=[];$('hits').innerHTML='';$('q').blur();se
 $('q').addEventListener('input',find);$('q').addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'&&hits[0])pick(hits[0]);if(e.key==='Escape'){$('q').value='';find()}});
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(S[+b.dataset.i])});
 // 指・マウス操作
-const P=new Map();let moved=0,last=null,tapT=0,tapX=0,down=0;
+const P=new Map();let moved=0,last=null,down=0;
 const lx=e=>e.clientX-cv.getBoundingClientRect().left;
 cv.addEventListener('pointerdown',e=>{$('hits').innerHTML='';$('q').blur();cv.setPointerCapture(e.pointerId);if(!P.size){moved=0;down=e.timeStamp}P.set(e.pointerId,{x:lx(e),y:e.clientY});anim=null;vel=0;last=null});
 cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const x=lx(e),y=e.clientY;
@@ -5265,11 +5273,11 @@ cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;co
  else{const q=[...P].find(([i])=>i!==e.pointerId)[1],d0=Math.max(24,Math.hypot(p.x-q.x,p.y-q.y)),d1=Math.max(24,Math.hypot(x-q.x,y-q.y)),m0=(p.x+q.x)/2,m1=(x+q.x)/2,u=U(m0);s=Math.min(smax(),Math.max(smin(),s*d1/d0));o=u-(m1-L)/s;clamp();moved=99;vel=0;req()}
  p.x=x;p.y=y});
 function up(e){if(!P.delete(e.pointerId))return;if(P.size){vel=0;return}if(e.type==='pointercancel')return;if(!last||e.timeStamp-last>60)vel=0;
- if(moved<=6&&e.timeStamp-down<500){const x=lx(e);if(e.timeStamp-tapT<320&&Math.abs(x-tapX)<30){tapT=0;smooth(3,x)}else{tapT=e.timeStamp;tapX=x;tap(x,e.clientY-cv.getBoundingClientRect().top)}}req()}
+ if(moved<=6&&e.timeStamp-down<500){const x=lx(e);tap(x,e.clientY-cv.getBoundingClientRect().top)}req()}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 function tap(x,y){if(x<L||x>W-Rp)return;const u=U(x);
- if(mode==='hist'){if(y>H-B+22){let m=14,f=null;for(const d of S){const q=Math.abs(X(d.h)-x);if(q<m){m=q;f=d}}if(f&&s>8){choose(f);return}}const bw=[1,2,5,10,20,50].find(q=>q*s>=(q<50?16:0))||50;binSel=Math.floor(u/bw)*bw+'/'+bw;info();req();return}
- let i=Math.floor(u);if(s<8){const r=Math.ceil(7/s);let f=null;for(let j=Math.max(0,i-r);j<=Math.min(V.length-1,i+r);j++)if(!f||V[j].h>f.h)f=V[j];if(f)choose(f)}else if(V[i])choose(V[i])}
+ if(mode==='hist'){if(y>H-B+22){let m=14,f=null;for(const d of S){const q=Math.abs(X(d.h)-x);if(q<m){m=q;f=d}}if(f&&s>8){look(f);return}}const bw=[1,2,5,10,20,50].find(q=>q*s>=(q<50?16:0))||50;peek=null;binSel=Math.floor(u/bw)*bw+'/'+bw;info();req();return}
+ let i=Math.floor(u);if(s<8){const r=Math.ceil(7/s);let f=null;for(let j=Math.max(0,i-r);j<=Math.min(V.length-1,i+r);j++)if(!f||V[j].h>f.h)f=V[j];if(f)look(f)}else if(V[i])look(V[i])}
 cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){anim=null;o+=e.deltaX/s;clamp();req()}else zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.002)),lx(e))},{passive:false});
 cv.addEventListener('keydown',e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();anim=null;o+=k*pw()*.15/s;clamp();req()}else if(e.key==='+'||e.key==='=')smooth(2);else if(e.key==='-')smooth(.5)});
 for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault());
