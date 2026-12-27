@@ -5326,7 +5326,7 @@ $('pf').addEventListener('change',e=>{pf=+e.target.value;build()});
 $('info').addEventListener('click',()=>{if(!peek)focus()});
 $('set').addEventListener('click',()=>{if(peek)choose(peek)});$('cancel').addEventListener('click',()=>{peek=null;info();req()});
 $('in').addEventListener('click',()=>mode==='map'?M3.zoom(1.8):smooth(2.2,sel&&upos(sel)!==null&&X(upos(sel))>L&&X(upos(sel))<W-Rp?X(upos(sel)):undefined));$('out').addEventListener('click',()=>mode==='map'?M3.zoom(1/1.8):smooth(1/2.2));$('all').addEventListener('click',()=>mode==='map'?M3.home():go(smin(),lo0()+span/2));
-$('rl').addEventListener('click',()=>M3.turn(-Math.PI/6));$('rr').addEventListener('click',()=>M3.turn(Math.PI/6));
+$('rl').addEventListener('click',()=>M3.turn(Math.PI/6));$('rr').addEventListener('click',()=>M3.turn(-Math.PI/6));
 // 検索
 let hits=[];
 function find(){const q=$('q').value.trim().split(/[\s　]+/).map(norm).filter(Boolean);if(!q.length){hits=[];$('hits').innerHTML='';return}
@@ -5341,7 +5341,7 @@ const lx=e=>e.clientX-cv.getBoundingClientRect().left;
 cv.addEventListener('pointerdown',e=>{$('hits').innerHTML='';$('q').blur();cv.setPointerCapture(e.pointerId);if(!P.size){moved=0;down=e.timeStamp}P.set(e.pointerId,{x:lx(e),y:e.clientY,r:e.button===2||e.shiftKey});anim=null;vel=0;last=null});
 cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const x=lx(e),y=e.clientY;
  if(P.size===1){const dx=x-p.x;moved+=Math.abs(dx)+Math.abs(y-p.y);if(moved>6&&mode==='map'){if(p.r)M3.spin(dx*.008,(y-p.y)*.006);else M3.pan(dx,y-p.y);req()}else if(moved>6){o-=dx/s;clamp();const dt=last?Math.max(1,e.timeStamp-last):16;vel=vel*.6+dx/dt*16*.4;last=e.timeStamp;req()}}
- else{const q=[...P].find(([i])=>i!==e.pointerId)[1],d0=Math.max(24,Math.hypot(p.x-q.x,p.y-q.y)),d1=Math.max(24,Math.hypot(x-q.x,y-q.y)),m0=(p.x+q.x)/2,m1=(x+q.x)/2,u=U(m0);if(mode==='map'){let t=Math.atan2(y-q.y,x-q.x)-Math.atan2(p.y-q.y,p.x-q.x);t-=Math.round(t/6.283185)*6.283185;M3.scale(d1/d0);M3.spin(t,(y-p.y)*.0022);moved=99;p.x=x;p.y=y;req();return}s=Math.min(smax(),Math.max(smin(),s*d1/d0));o=u-(m1-L)/s;clamp();moved=99;vel=0;req()}
+ else{const q=[...P].find(([i])=>i!==e.pointerId)[1],d0=Math.max(24,Math.hypot(p.x-q.x,p.y-q.y)),d1=Math.max(24,Math.hypot(x-q.x,y-q.y)),m0=(p.x+q.x)/2,m1=(x+q.x)/2,u=U(m0);if(mode==='map'){let t=Math.atan2(y-q.y,x-q.x)-Math.atan2(p.y-q.y,p.x-q.x);t-=Math.round(t/6.283185)*6.283185;M3.scale(d1/d0);M3.spin(-t,(y-p.y)*.0022);moved=99;p.x=x;p.y=y;req();return}s=Math.min(smax(),Math.max(smin(),s*d1/d0));o=u-(m1-L)/s;clamp();moved=99;vel=0;req()}
  p.x=x;p.y=y});
 function up(e){if(!P.delete(e.pointerId))return;if(P.size){vel=0;return}if(e.type==='pointercancel')return;if(!last||e.timeStamp-last>60)vel=0;
  if(moved<=6&&e.timeStamp-down<500){const x=lx(e);tap(x,e.clientY-cv.getBoundingClientRect().top)}req()}
