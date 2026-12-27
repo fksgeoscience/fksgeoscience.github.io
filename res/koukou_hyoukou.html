@@ -5194,6 +5194,10 @@ const byH=[...S].sort((a,b)=>b.h-a.h);byH.forEach((d,i)=>d.r=i&&byH[i-1].h===d.h
 const pc={};for(const d of byH){const a=pc[d.p]??=[];a.push(d);d.pr=a.length>1&&a[a.length-2].h===d.h?a[a.length-2].pr:a.length}
 const TABS=[['rank','偏差値順'],['map','3D地図'],['pref','県別'],['lat','緯度順'],['lon','経度順'],['hist','ヒストグラム']];
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// 県内偏差値：その都道府県の高校だけの平均と標準偏差で計算
+const PS=PREF.map((_,p)=>{const a=pc[p],m=a.reduce((t,d)=>t+d.h,0)/a.length;return{m,sd:Math.sqrt(a.reduce((t,d)=>t+(d.h-m)**2,0)/a.length)}}),pdev=(h,p)=>PS[p].sd?(h-PS[p].m)/PS[p].sd*10+50:50;
+for(const d of S)d.pv=pdev(d.h,d.p);
+const nai=p=>({東京:'都',北海道:'道',大阪:'府',京都:'府'}[PREF[p]]||'県')+'内';
 let mode='rank',pf=-1,sel=S.find(d=>d.n==='長野県松本深志高等学校'),V=[],pri=[],bands=[],pos=new Map(),span=1,s=1,o=0,ym=0,W=0,H=0,dpr=1,raf=0,anim=null,vel=0,binSel=null,peek=null;
 let names=[];
 const L=44,B=158,T=72;let Rp=34;
@@ -5228,9 +5232,9 @@ function frame(){
  const Y=v=>base-v/ym*ph;
  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#fff';g.fillRect(0,0,W,H);
  g.textBaseline='middle';g.font='12px '+FONT;
- const st=Math.max(1,step(ym/5));
- for(let v=0;v<=ym;v+=st){const y=Math.round(Y(v));g.fillStyle=v?'#e6e6e6':'#888';g.fillRect(L,y,W-L-Rp,1);g.fillStyle='#666';g.textAlign='right';g.fillText(v.toLocaleString(),L-6,y);if(!hist){g.textAlign='left';g.fillText(dev(v).toFixed(st<100?1:0),W-Rp+5,y)}}
- g.fillStyle='#666';g.textAlign='right';g.fillText(hist?'校':'標高m',L-6,T-21);if(!hist){g.textAlign='right';g.fillText('偏差値',W-3,T-21)}
+ const st=Math.max(1,step(ym/5)),one=mode==='pref'&&pf>=0;
+ for(let v=0;v<=ym;v+=st){const y=Math.round(Y(v));g.fillStyle=v?'#e6e6e6':'#888';g.fillRect(L,y,W-L-Rp,1);g.fillStyle='#666';g.textAlign='right';g.fillText(v.toLocaleString(),L-6,y);if(!hist){g.textAlign='left';g.fillText((one?pdev(v,pf):dev(v)).toFixed(st<100?1:0),W-Rp+5,y)}}
+ g.fillStyle='#666';g.textAlign='right';g.fillText(hist?'校':'標高m',L-6,T-21);if(!hist){g.textAlign='right';g.fillText(one?nai(pf)+'偏差値':'偏差値',W-3,T-21)}
  g.save();g.beginPath();g.rect(L,0,W-L-Rp,H);g.clip();
  const px=1/dpr;
  if(hist){for(const [k,n] of bins){const x=X(k*bw),w=bw*s,on=sel&&Math.floor(sel.h/bw)===k;g.fillStyle=on?'#f2a3a9':binSel===k*bw+'/'+bw?PALE:BLUE;g.fillRect(x+.5,Math.min(Y(n),base-1.5),w-1,Math.max(1.5,base-Y(n)));if(w>=22){g.fillStyle='#333';g.textAlign='center';g.font=(w<30?10:12)+'px '+FONT;g.fillText(n,x+w/2,Y(n)-9)}}}
@@ -5249,7 +5253,7 @@ function frame(){
  if(peek){const u=upos(peek);if(u!==null){const x=X(u);g.fillStyle='#191919';if(hist)g.fillRect(x-1,T,2,base-T);else{const w=Math.max(3,s-(s>6?Math.min(6,s*.2):0));g.fillRect(x-w/2,Math.min(Y(peek.h),base-2),w,Math.max(2,base-Y(peek.h)))}}}
  // 強調
  if(sel){const u=upos(sel);if(u!==null){const x=X(u);if(x>=L-1&&x<=W-Rp+1){g.fillStyle=RED;if(hist)g.fillRect(x-1,T-36,2,base-T+36);else{const w=Math.max(3,s-(s>6?Math.min(6,s*.2):0));g.fillRect(x-w/2,Math.min(Y(sel.h),base-2),w,Math.max(2,base-Y(sel.h)));g.fillRect(x-.75,T-36,1.5,base-T+36)}
-  g.restore();g.save();g.font='bold 15px '+FONT;const t=`${sel.s}  ${sel.h.toFixed(1)}m  ${sel.v.toFixed(1)}`,w=g.measureText(t).width+16,bx=Math.min(W-w-4,Math.max(4,x-w/2));g.fillStyle=RED;g.beginPath();g.roundRect?g.roundRect(bx,6,w,28,6):g.rect(bx,6,w,28);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(t,bx+8,20.5)}}}
+  g.restore();g.save();g.font='bold 15px '+FONT;const t=`${sel.s}  ${sel.h.toFixed(1)}m  ${one?nai(pf)+sel.pv.toFixed(1):sel.v.toFixed(1)}`,w=g.measureText(t).width+16,bx=Math.min(W-w-4,Math.max(4,x-w/2));g.fillStyle=RED;g.beginPath();g.roundRect?g.roundRect(bx,6,w,28,6):g.rect(bx,6,w,28);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(t,bx+8,20.5)}}}
  g.restore();
  if(more)req();
 }
@@ -5260,7 +5264,7 @@ function info(){
  const on=!!peek;$('set').hidden=$('cancel').hidden=!on;$('bar').classList.toggle('on',on);$('info').classList.toggle('pk',on);
  const d=peek||sel;if(on)binSel=null;
  if(binSel){const [k,bw]=binSel.split('/').map(Number),a=byH.filter(d=>d.h>=k&&d.h<k+bw);$('info').innerHTML=`<b style="color:#191919">${k}〜${k+bw}m：${a.length.toLocaleString()}校</b>${a.slice(0,4).map(d=>esc(d.s)).join('、')}${a.length>4?' ほか':''}`;return}
- $('info').innerHTML=d?`<b>${esc(d.n)}</b>${PREF[d.p]}　${d.h.toFixed(1)}m${APPROX.includes(d.n)?'（概算）':''}　偏差値${d.v.toFixed(1)}<br>全国${d.r.toLocaleString()}位／${{東京:'都',北海道:'道',大阪:'府',京都:'府'}[PREF[d.p]]||'県'}内${d.pr}位`.replace('県内',/[都道府]$/.test(PREF[d.p])?'県内':'県内'):''}
+ $('info').innerHTML=d?`<b>${esc(d.n)}</b>${PREF[d.p]} ${d.h.toFixed(1)}m${APPROX.includes(d.n)?'（概算）':''}　全国${d.r.toLocaleString()}位・${nai(d.p)}${d.pr}位<br>偏差値　全国${d.v.toFixed(1)}／${nai(d.p)}${d.pv.toFixed(1)}`:''}
 function focus(){if(!sel)return;if(mode==='map'){M3.to(sel);return}if(upos(sel)===null){pf=sel.p;build()}go(mode==='hist'?Math.max(s,3):Math.max(s,24),upos(sel))}
 
 // ---- 3D地図 ----
@@ -5338,7 +5342,7 @@ $('in').addEventListener('click',()=>mode==='map'?M3.zoom(1.8):smooth(2.2,sel&&u
 $('rl').addEventListener('click',()=>M3.turn(Math.PI/6));$('rr').addEventListener('click',()=>M3.turn(-Math.PI/6));
 // 検索
 let hits=[];
-function find(){const q=$('q').value.trim().split(/[\s　]+/).map(norm).filter(Boolean);if(!q.length){hits=[];$('hits').innerHTML='';return}
+function find(){const q=$('q').value.trim().split(/[\s　]+/).map(t=>norm(t).replace(/(?<=..)高$/,'')).filter(Boolean);if(!q.length){hits=[];$('hits').innerHTML='';return}
  const l=q[q.length-1];hits=S.filter(d=>q.every(t=>d.k.includes(t))).map(d=>[d,d.ks===l?0:d.ks.startsWith(l)?1:d.ks.includes(l)?2:3]).sort((a,b)=>a[1]-b[1]||a[0].f-b[0].f||a[0].i-b[0].i).map(a=>a[0]);
  $('hits').innerHTML=hits.slice(0,40).map(d=>`<button data-i="${d.i}"><span>${esc(d.n)}</span><small>${PREF[d.p]} ${d.h.toFixed(1)}m</small></button>`).join('')+(hits.length>40?`<p>ほか${hits.length-40}校</p>`:hits.length?'':'<p>見つかりません</p>')}
 function pick(d){$('q').value='';hits=[];$('hits').innerHTML='';$('q').blur();setTimeout(()=>choose(d,true),60)}
